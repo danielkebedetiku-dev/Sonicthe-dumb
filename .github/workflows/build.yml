@@ -17,7 +17,7 @@ jobs:
           python3 -m pip install --upgrade pip
           pip install pillow
 
-      - name: Konvertera rutblocks-PNG till Sega Saturn TGA
+      - name: Konvertera rutblocks-PNG och bana till Sega Saturn TGA
         run: |
           python3 tools/convert_assets.py
 
