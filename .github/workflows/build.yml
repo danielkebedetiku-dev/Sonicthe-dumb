@@ -1,0 +1,44 @@
+name: Build Sega Saturn Sonic Engine
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Hämta källkod och assets
+        uses: actions/checkout@v4
+
+      - name: Installera Python Pillow för rutblocks-konvertering
+        run: |
+          python3 -m pip install --upgrade pip
+          pip install pillow
+
+      - name: Konvertera rutblocks-PNG till Sega Saturn TGA
+        run: |
+          python3 tools/convert_assets.py
+
+      - name: Hämta Jo Engine och SH-2-kompilator
+        run: |
+          git clone --depth 1 https://github.com /tmp/joengine
+          cp -r /tmp/joengine/jo_engine ./jo_engine
+          cp -r /tmp/joengine/Compiler ./Compiler
+          chmod +x ./Compiler/SH_COFF/bin/*
+          chmod +x ./Compiler/COMMON/*
+
+      - name: Kompilera Sega Saturn ROM
+        run: |
+          make
+
+      - name: Ladda upp färdig skivavbildning
+        uses: actions/upload-artifact@v4
+        with:
+          name: sonic-saturn-build
+          path: |
+            *.bin
+            *.cue
+            cd/*.bin
+            cd/*.cue
