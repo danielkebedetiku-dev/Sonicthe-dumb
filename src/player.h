@@ -34,5 +34,7 @@ typedef struct {
 void player_init(void);
 void player_update(void);
 void player_draw(int camera_x, int camera_y);
+int player_get_x(void);
+int player_get_y(void);
 
 #endif
