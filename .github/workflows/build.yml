@@ -30,7 +30,7 @@ jobs:
           git clone --depth 1 "${HOST}/${USER}/${REPO}" /tmp/joengine
           chmod -R +x /tmp/joengine/Compiler
 
-      - name: Kompilera Sega Saturn ROM och bygg ISO
+      - name: Kompilera Sega Saturn ROM och bygg äkta BIN/CUE
         run: |
           set -e
           PROJ_DIR="/tmp/joengine/Projects/sonic_saturn"
@@ -42,15 +42,36 @@ jobs:
           sed -i 's|SRCS = .*|SRCS = src/main.c src/player.c src/collision.c|g' "$PROJ_DIR/makefile"
           cd "$PROJ_DIR" && chmod +x compile.sh && ./compile.sh
 
-          # Paketera 0.bin, game.ip.bin och cd/-mappen till en körbar Sega Saturn ISO + CUE
+          # Skapa rå ISO (2048 byte/sektor)
           genisoimage -sysid "SEGA SEGASATURN" -volid "SONIC_SATURN" -volset "SONIC_SATURN" \
             -publisher "SEGA ENTERPRISES, LTD." -preparer "JO_ENGINE" \
             -generic-boot "$PROJ_DIR/game.ip.bin" -full-iso9660-filenames \
-            -o /tmp/sonic_saturn.iso "$PROJ_DIR/cd"
+            -o /tmp/raw.iso "$PROJ_DIR/cd"
+
+          # Konvertera till äkta Sega Saturn MODE1/2352 BIN + CUE
+          python3 - << 'PYEOF'
+          with open("/tmp/raw.iso", "rb") as f:
+              data = f.read()
+          # Padda till jämna 2048-byte sektorer
+          rem = len(data) % 2048
+          if rem:
+              data += b"\x00" * (2048 - rem)
+          num_sectors = len(data) // 2048
+          sync = b"\x00" + b"\xff" * 10 + b"\x00"
+          with open("/tmp/sonic_saturn.bin", "wb") as out:
+              for s in range(num_sectors):
+                  lba = s + 150
+                  m, r = divmod(lba, 60 * 75)
+                  sec, frm = divmod(r, 75)
+                  bcd = lambda v: ((v // 10) << 4) | (v % 10)
+                  hdr = bytes([bcd(m), bcd(sec), bcd(frm), 1])
+                  sector_data = data[s*2048:(s+1)*2048]
+                  out.write(sync + hdr + sector_data + b"\x00" * 288)
+          PYEOF
 
           cat << 'EOF' > /tmp/sonic_saturn.cue
-          FILE "sonic_saturn.iso" BINARY
-            TRACK 01 MODE1/2048
+          FILE "sonic_saturn.bin" BINARY
+            TRACK 01 MODE1/2352
               INDEX 01 00:00:00
           EOF
 
@@ -59,5 +80,5 @@ jobs:
         with:
           name: sonic-saturn-build
           path: |
-            /tmp/sonic_saturn.iso
+            /tmp/sonic_saturn.bin
             /tmp/sonic_saturn.cue
