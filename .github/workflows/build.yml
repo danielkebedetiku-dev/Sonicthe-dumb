@@ -12,8 +12,9 @@ jobs:
       - name: Hämta källkod och assets
         uses: actions/checkout@v4
 
-      - name: Installera Python Pillow för rutblocks-konvertering
+      - name: Installera Python Pillow och ISO-verktyg
         run: |
+          sudo apt-get update && sudo apt-get install -y genisoimage
           python3 -m pip install --upgrade pip
           pip install pillow
 
@@ -29,7 +30,7 @@ jobs:
           git clone --depth 1 "${HOST}/${USER}/${REPO}" /tmp/joengine
           chmod -R +x /tmp/joengine/Compiler
 
-      - name: Kompilera Sega Saturn ROM via Jo Engine
+      - name: Kompilera Sega Saturn ROM och bygg ISO
         run: |
           set -e
           PROJ_DIR="/tmp/joengine/Projects/sonic_saturn"
@@ -40,14 +41,23 @@ jobs:
           cp -r cd "$PROJ_DIR/"
           sed -i 's|SRCS = .*|SRCS = src/main.c src/player.c src/collision.c|g' "$PROJ_DIR/makefile"
           cd "$PROJ_DIR" && chmod +x compile.sh && ./compile.sh
-          find "$PROJ_DIR" -maxdepth 3
+
+          # Paketera 0.bin, game.ip.bin och cd/-mappen till en körbar Sega Saturn ISO + CUE
+          genisoimage -sysid "SEGA SEGASATURN" -volid "SONIC_SATURN" -volset "SONIC_SATURN" \
+            -publisher "SEGA ENTERPRISES, LTD." -preparer "JO_ENGINE" \
+            -generic-boot "$PROJ_DIR/game.ip.bin" -full-iso9660-filenames \
+            -o /tmp/sonic_saturn.iso "$PROJ_DIR/cd"
+
+          cat << 'EOF' > /tmp/sonic_saturn.cue
+          FILE "sonic_saturn.iso" BINARY
+            TRACK 01 MODE1/2048
+              INDEX 01 00:00:00
+          EOF
 
       - name: Ladda upp färdig skivavbildning
         uses: actions/upload-artifact@v4
         with:
           name: sonic-saturn-build
           path: |
-            /tmp/joengine/Projects/sonic_saturn/**/*.iso
-            /tmp/joengine/Projects/sonic_saturn/**/*.cue
-            /tmp/joengine/Projects/sonic_saturn/**/*.bin
-            !**/game.ip.bin
+            /tmp/sonic_saturn.iso
+            /tmp/sonic_saturn.cue
