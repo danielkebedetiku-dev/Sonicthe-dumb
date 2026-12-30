@@ -38,7 +38,7 @@ jobs:
           rm -rf "$PROJ_DIR/src" "$PROJ_DIR/cd" "$PROJ_DIR/main.c"
           cp -r src "$PROJ_DIR/"
           cp -r cd "$PROJ_DIR/"
-          sed -i 's|SRCS = .*|SRCS = src/main.c src/player.c src/collision.c|g' "$PROJ_DIR/Makefile"
+          sed -i 's|SRCS = .*|SRCS = src/main.c src/player.c src/collision.c|g' "$PROJ_DIR/makefile"
           cd "$PROJ_DIR" && chmod +x compile.sh && ./compile.sh
           ls -la "$PROJ_DIR"
 
