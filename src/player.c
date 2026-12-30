@@ -156,3 +156,11 @@ void player_draw(int camera_x, int camera_y) {
     jo_sprite_draw3D_and_rotate(current_sprite, draw_x, draw_y, 500, sonic.angle);
     jo_sprite_disable_horizontal_flip();
 }
+
+int player_get_x(void) {
+    return jo_fixed2int(sonic.x);
+}
+
+int player_get_y(void) {
+    return jo_fixed2int(sonic.y);
+}
