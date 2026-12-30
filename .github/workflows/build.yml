@@ -30,7 +30,7 @@ jobs:
           git clone --depth 1 "${HOST}/${USER}/${REPO}" /tmp/joengine
           chmod -R +x /tmp/joengine/Compiler
 
-      - name: Kompilera Sega Saturn ROM och bygg äkta BIN/CUE
+      - name: Kompilera Sega Saturn ROM och bygg komplett skiva
         run: |
           set -e
           PROJ_DIR="/tmp/joengine/Projects/sonic_saturn"
@@ -42,21 +42,28 @@ jobs:
           sed -i 's|SRCS = .*|SRCS = src/main.c src/player.c src/collision.c|g' "$PROJ_DIR/makefile"
           cd "$PROJ_DIR" && chmod +x compile.sh && ./compile.sh
 
-          # Skapa rå ISO (2048 byte/sektor)
+          # Skapa ISO med 16 tomma boot-sektorer reserverade
           genisoimage -sysid "SEGA SEGASATURN" -volid "SONIC_SATURN" -volset "SONIC_SATURN" \
             -publisher "SEGA ENTERPRISES, LTD." -preparer "JO_ENGINE" \
-            -generic-boot "$PROJ_DIR/game.ip.bin" -full-iso9660-filenames \
-            -o /tmp/raw.iso "$PROJ_DIR/cd"
+            -full-iso9660-filenames -o /tmp/sonic_saturn.iso "$PROJ_DIR/cd"
 
-          # Konvertera till äkta Sega Saturn MODE1/2352 BIN + CUE
+          # Injicera hela game.ip.bin (32768 bytes) i början av ISO-filen och bygg BIN/CUE
           python3 - << 'PYEOF'
-          with open("/tmp/raw.iso", "rb") as f:
-              data = f.read()
-          # Padda till jämna 2048-byte sektorer
-          rem = len(data) % 2048
+          with open("/tmp/joengine/Projects/sonic_saturn/game.ip.bin", "rb") as f:
+              ip_bin = f.read()
+          with open("/tmp/sonic_saturn.iso", "rb") as f:
+              iso_data = bytearray(f.read())
+
+          # Skriv in hela IP.BIN i de första 32768 byten
+          iso_data[:len(ip_bin)] = ip_bin
+          with open("/tmp/sonic_saturn.iso", "wb") as f:
+              f.write(iso_data)
+
+          # Skapa även MODE1/2352 BIN + CUE
+          rem = len(iso_data) % 2048
           if rem:
-              data += b"\x00" * (2048 - rem)
-          num_sectors = len(data) // 2048
+              iso_data.extend(b"\x00" * (2048 - rem))
+          num_sectors = len(iso_data) // 2048
           sync = b"\x00" + b"\xff" * 10 + b"\x00"
           with open("/tmp/sonic_saturn.bin", "wb") as out:
               for s in range(num_sectors):
@@ -65,8 +72,7 @@ jobs:
                   sec, frm = divmod(r, 75)
                   bcd = lambda v: ((v // 10) << 4) | (v % 10)
                   hdr = bytes([bcd(m), bcd(sec), bcd(frm), 1])
-                  sector_data = data[s*2048:(s+1)*2048]
-                  out.write(sync + hdr + sector_data + b"\x00" * 288)
+                  out.write(sync + hdr + iso_data[s*2048:(s+1)*2048] + b"\x00" * 288)
           PYEOF
 
           cat << 'EOF' > /tmp/sonic_saturn.cue
@@ -80,5 +86,6 @@ jobs:
         with:
           name: sonic-saturn-build
           path: |
+            /tmp/sonic_saturn.iso
             /tmp/sonic_saturn.bin
             /tmp/sonic_saturn.cue
