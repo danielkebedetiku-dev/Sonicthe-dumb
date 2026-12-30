@@ -40,13 +40,14 @@ jobs:
           cp -r cd "$PROJ_DIR/"
           sed -i 's|SRCS = .*|SRCS = src/main.c src/player.c src/collision.c|g' "$PROJ_DIR/makefile"
           cd "$PROJ_DIR" && chmod +x compile.sh && ./compile.sh
-          ls -la "$PROJ_DIR"
+          find "$PROJ_DIR" -maxdepth 3
 
       - name: Ladda upp färdig skivavbildning
         uses: actions/upload-artifact@v4
         with:
           name: sonic-saturn-build
           path: |
-            /tmp/joengine/Projects/sonic_saturn/*.bin
-            /tmp/joengine/Projects/sonic_saturn/*.cue
-            /tmp/joengine/Projects/sonic_saturn/*.iso
+            /tmp/joengine/Projects/sonic_saturn/**/*.iso
+            /tmp/joengine/Projects/sonic_saturn/**/*.cue
+            /tmp/joengine/Projects/sonic_saturn/**/*.bin
+            !**/game.ip.bin
