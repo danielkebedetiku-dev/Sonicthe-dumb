@@ -31,13 +31,16 @@ jobs:
 
       - name: Kompilera Sega Saturn ROM via Jo Engine
         run: |
-          mkdir -p /tmp/joengine/Projects/sonic_saturn
-          cp -r src /tmp/joengine/Projects/sonic_saturn/
-          cp -r cd /tmp/joengine/Projects/sonic_saturn/
-          cp Makefile /tmp/joengine/Projects/sonic_saturn/
-          cp /tmp/joengine/Samples/"demo - minimal"/compile.sh /tmp/joengine/Projects/sonic_saturn/
-          chmod +x /tmp/joengine/Projects/sonic_saturn/compile.sh
-          cd /tmp/joengine/Projects/sonic_saturn && ./compile.sh
+          set -e
+          PROJ_DIR="/tmp/joengine/Projects/sonic_saturn"
+          mkdir -p "$PROJ_DIR"
+          cp -r /tmp/joengine/Samples/"demo - minimal"/* "$PROJ_DIR/"
+          rm -rf "$PROJ_DIR/src" "$PROJ_DIR/cd" "$PROJ_DIR/main.c"
+          cp -r src "$PROJ_DIR/"
+          cp -r cd "$PROJ_DIR/"
+          sed -i 's|SRCS = .*|SRCS = src/main.c src/player.c src/collision.c|g' "$PROJ_DIR/Makefile"
+          cd "$PROJ_DIR" && chmod +x compile.sh && ./compile.sh
+          ls -la "$PROJ_DIR"
 
       - name: Ladda upp färdig skivavbildning
         uses: actions/upload-artifact@v4
